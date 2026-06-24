@@ -79,35 +79,51 @@ function App() {
     setLoading(true);
     setImagePreview(URL.createObjectURL(file));
 
-    const formData = new FormData();
-    formData.append("receipt", file);
-
     try {
-      const response = await fetch("/api/parse-receipt", {
-        method: "POST",
-        body: formData
-      });
+      // 画像をBase64に変換
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        const base64String = e.target.result.split(",")[1]; // データURL形式から純粋なBase64を抽出
 
-      const result = await response.json();
+        try {
+          const response = await fetch("/api/parse-receipt", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              imageBase64: base64String,
+              fileName: file.name
+            })
+          });
 
-      if (!response.ok) {
-        setMessage(result.error || "読み取りに失敗しました。");
-        setLoading(false);
-        return;
-      }
+          const result = await response.json();
 
-      if (!result.items || result.items.length === 0) {
-        setMessage("レシートからデータを抽出できませんでした。");
-        setLoading(false);
-        return;
-      }
+          if (!response.ok) {
+            setMessage(result.error || "読み取りに失敗しました。");
+            setLoading(false);
+            return;
+          }
 
-      setItems((current) => [...current, ...result.items]);
-      setMessage("読み取り成功しました。項目を一覧に追加しました。");
+          if (!result.items || result.items.length === 0) {
+            setMessage("レシートからデータを抽出できませんでした。");
+            setLoading(false);
+            return;
+          }
+
+          setItems((current) => [...current, ...result.items]);
+          setMessage("読み取り成功しました。項目を一覧に追加しました。");
+          setLoading(false);
+        } catch (error) {
+          console.error(error);
+          setMessage("サーバーとの通信でエラーが発生しました。");
+          setLoading(false);
+        }
+      };
+      reader.readAsDataURL(file);
     } catch (error) {
       console.error(error);
-      setMessage("サーバーとの通信でエラーが発生しました。");
-    } finally {
+      setMessage("ファイル読み込みエラー。");
       setLoading(false);
     }
   };
